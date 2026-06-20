@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Law of Sines and Cosines</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX for LaTeX Math Rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        canvas { touch-action: none; cursor: crosshair; }
+        .dragging { cursor: grabbing !important; }
+        .math-font { font-family: 'Cambria Math', 'Times New Roman', serif; font-size: 1.1em; }
+        
+        /* Color mapping */
+        .color-a { color: #ef4444; } /* Red */
+        .color-b { color: #3b82f6; } /* Blue */
+        .color-c { color: #10b981; } /* Green */
+        
+        .bg-color-a { background-color: #ef4444; }
+        .bg-color-b { background-color: #3b82f6; }
+        .bg-color-c { background-color: #10b981; }
+
+        /* Custom Tabs */
+        .tab-btn { transition: all 0.2s; }
+        .tab-active { background-color: #1e293b; color: white; border-color: #1e293b; }
+        .tab-inactive { background-color: white; color: #64748b; border-color: #e2e8f0; }
+        .tab-inactive:hover { background-color: #f8fafc; color: #334155; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 p-4 md:p-8 flex flex-col items-center">
+
+    <!-- Name Input Modal -->
+    <div id="name-modal" class="hidden fixed inset-0 bg-slate-900 bg-opacity-60 flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 transform transition-all">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2">Welcome to the Quiz!</h2>
+            <p class="text-slate-600 mb-6">Please enter your name to start tracking your score.</p>
+            <input type="text" id="player-name-input" placeholder="Your Name" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 mb-6 text-lg">
+            <div class="flex justify-end gap-3">
+                <button id="btn-cancel-modal" class="px-5 py-2.5 rounded-lg text-slate-600 font-medium hover:bg-slate-100 transition-colors">Cancel</button>
+                <button id="btn-start-quiz" class="px-5 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors">Start Quiz</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-6xl w-full">
+        <header class="mb-6 text-center md:text-left">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 mb-2">Solving Triangles</h1>
+            <p class="text-slate-600 text-lg">Interactive demonstration and quizzes for the Law of Sines and Cosines.</p>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap gap-2 mb-8 border-b border-slate-200 pb-4">
+            <button onclick="setMode('explore')" id="tab-explore" class="tab-btn tab-active px-5 py-2.5 rounded-lg border font-medium text-sm md:text-base flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/></svg>
+                Explore Mode
+            </button>
+            <button onclick="setMode('quiz1')" id="tab-quiz1" class="tab-btn tab-inactive px-5 py-2.5 rounded-lg border font-medium text-sm md:text-base flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+                Quiz 1: Find Side
+            </button>
+            <button onclick="setMode('quiz2')" id="tab-quiz2" class="tab-btn tab-inactive px-5 py-2.5 rounded-lg border font-medium text-sm md:text-base flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+                Quiz 2: Find Angle
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <!-- Left Column: Canvas Area -->
+            <div class="bg-white rounded-2xl shadow-lg p-4 flex flex-col">
+                <div class="relative w-full aspect-video md:aspect-square lg:aspect-auto lg:h-[500px] bg-slate-50 rounded-xl overflow-hidden border border-slate-200">
+                    <canvas id="triangleCanvas" class="w-full h-full absolute top-0 left-0"></canvas>
+                </div>
+                <div class="mt-4 flex justify-center gap-4 text-sm text-slate-500 flex-wrap">
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-color-a inline-block"></span> Angle A / Side a</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-color-b inline-block"></span> Angle B / Side b</span>
+                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-color-c inline-block"></span> Angle C / Side c</span>
+                </div>
+                <div id="canvas-hint" class="text-center text-sm text-blue-600 font-medium mt-2">
+                    Drag the vertices to change the triangle.
+                </div>
+            </div>
+
+            <!-- Right Column: Interactive Panels -->
+            <div class="relative">
+                
+                <!-- ================= EXPLORE PANEL ================= -->
+                <div id="panel-explore" class="space-y-6 block">
+                    <!-- Measurements -->
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <h2 class="text-xl font-bold mb-4 border-b pb-2">Measurements</h2>
+                        <div class="grid grid-cols-2 gap-6 text-lg">
+                            <div>
+                                <h3 class="font-semibold text-sm uppercase text-slate-500 mb-2 font-sans tracking-wider">Angles</h3>
+                                <div id="meas-A" class="mb-2"></div>
+                                <div id="meas-B" class="mb-2"></div>
+                                <div id="meas-C" class="mb-2"></div>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-sm uppercase text-slate-500 mb-2 font-sans tracking-wider">Sides</h3>
+                                <div id="meas-a" class="mb-2"></div>
+                                <div id="meas-b" class="mb-2"></div>
+                                <div id="meas-c" class="mb-2"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Law of Sines -->
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <h2 class="text-xl font-bold mb-2">Law of Sines</h2>
+                        <p class="text-sm text-slate-600 mb-4">The ratio of a side length to the sine of its opposite angle is constant.</p>
+                        
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center overflow-x-auto whitespace-nowrap mb-6">
+                            <div id="sines-main-formula" class="text-xl"></div>
+                        </div>
+
+                        <div class="space-y-4 text-center text-lg overflow-x-auto whitespace-nowrap pb-2">
+                            <div id="sines-calc-a"></div>
+                            <div id="sines-calc-b"></div>
+                            <div id="sines-calc-c"></div>
+                        </div>
+                    </div>
+
+                    <!-- Law of Cosines -->
+                    <div class="bg-white rounded-2xl shadow-lg p-6">
+                        <div class="flex justify-between items-center mb-2">
+                            <h2 class="text-xl font-bold">Law of Cosines</h2>
+                            <select id="cosineSelect" class="bg-slate-100 border border-slate-200 text-sm rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="a">Solve for a²</option>
+                                <option value="b">Solve for b²</option>
+                                <option value="c">Solve for c²</option>
+                            </select>
+                        </div>
+                        <p class="text-sm text-slate-600 mb-4">Relates side lengths to the cosine of one of its angles.</p>
+                        
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center overflow-x-auto whitespace-nowrap mb-6">
+                            <div id="cosines-main-formula" class="text-xl"></div>
+                        </div>
+
+                        <div class="space-y-4 text-center text-lg overflow-x-auto whitespace-nowrap pb-2">
+                            <div id="cosines-left-calc"></div>
+                            <div id="cosines-right-calc"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ================= QUIZ PANEL ================= -->
+                <div id="panel-quiz" class="space-y-6 hidden h-full">
+                    
+                    <div class="bg-white rounded-2xl shadow-lg p-6 border-t-4 border-blue-500 flex flex-col h-full">
+                        <!-- Score Header -->
+                        <div class="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-lg">
+                                    <span id="display-initial">P</span>
+                                </div>
+                                <div>
+                                    <div class="text-xs text-slate-500 uppercase font-bold tracking-wider">Player</div>
+                                    <div id="display-name" class="font-bold text-slate-800">Name</div>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs text-slate-500 uppercase font-bold tracking-wider">Score</div>
+                                <div class="font-black text-2xl text-blue-600" id="display-score">0 / 0</div>
+                            </div>
+                        </div>
+
+                        <!-- Quiz Content -->
+                        <div class="flex-grow">
+                            <div class="flex justify-between items-center mb-4">
+                                <h2 id="quiz-title" class="text-2xl font-bold">Quiz</h2>
+                                <button id="btn-exit-quiz" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-sm font-bold transition-colors">Exit Quiz</button>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <p id="quiz-instruction" class="text-slate-600 text-lg mb-3">Solve for the unknown.</p>
+                                
+                                <button id="btn-hint" class="px-4 py-2 bg-yellow-100 hover:bg-yellow-200 text-yellow-800 rounded-lg text-sm font-bold transition-colors flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                                    Hint
+                                </button>
+                                
+                                <div id="quiz-hint-content" class="hidden mt-3 p-4 bg-yellow-50 border border-yellow-200 rounded-xl text-yellow-900">
+                                    <p id="quiz-hint-text" class="text-sm font-bold mb-3">Use the Law of ...</p>
+                                    <div id="quiz-hint-formula" class="text-lg bg-white bg-opacity-60 px-4 py-2 rounded-lg inline-block shadow-sm"></div>
+                                </div>
+                            </div>
+
+                            <div class="bg-blue-50 rounded-xl p-5 border border-blue-100 mb-8">
+                                <h3 class="text-sm font-bold text-blue-800 uppercase tracking-wider mb-4 border-b border-blue-200 pb-2">Given Information</h3>
+                                <div id="quiz-given-container" class="text-xl space-y-3">
+                                    <!-- Populated by KaTeX -->
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-4">
+                                <label class="font-bold text-slate-700 text-lg flex flex-wrap items-center gap-2">
+                                    Your Answer for <span id="quiz-target-label" class="inline-block px-2 py-1 bg-slate-100 rounded">?</span>
+                                    <span class="text-sm font-normal text-slate-500 ml-auto bg-yellow-50 px-2 py-1 rounded border border-yellow-200">(Round to nearest integer)</span>
+                                </label>
+                                <div class="flex flex-col md:flex-row gap-3 items-start md:items-center">
+                                    <div id="quiz-inputs-container" class="flex flex-col gap-3 flex-grow w-full md:w-auto">
+                                        <input type="number" id="quiz-input" step="1" class="w-full text-xl px-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all" placeholder="Nearest integer...">
+                                        
+                                        <div id="quiz-input-2-wrapper" class="hidden flex items-center w-full">
+                                            <input type="number" id="quiz-input-2" step="1" class="w-full text-xl px-4 py-3 border-2 border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all" placeholder="Obtuse angle...">
+                                        </div>
+                                    </div>
+                                    <button id="btn-submit-ans" class="w-full md:w-auto px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-colors text-lg md:h-[56px] whitespace-nowrap">Submit</button>
+                                </div>
+                                <div id="quiz-feedback" class="h-auto py-3 flex items-center font-bold text-lg rounded-lg px-4 hidden"></div>
+                                
+                                <!-- Calculation Display -->
+                                <div id="quiz-calc-container" class="hidden mt-2 p-5 bg-slate-50 border border-slate-200 rounded-xl">
+                                    <h4 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3">Calculation Steps</h4>
+                                    <div id="quiz-calc-steps" class="text-lg overflow-x-auto whitespace-nowrap pb-2"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Next Button (Hidden initially) -->
+                        <div class="mt-6 pt-6 border-t border-slate-100">
+                            <button id="btn-next-question" class="w-full py-4 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl shadow-md transition-colors text-lg hidden">
+                                Next Question
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbwyc1kCrkLyTiyH3rmhHhtiQh0T2EZ3UgzECqQWy7kjRUf6c8i7kon9RV-FRbB1a_Re/exec"; 
+        
+        let appMode = 'explore'; // 'explore', 'quiz1', 'quiz2'
+        let pendingMode = null;
+        
+        let quizState = {
+            started: false,
+            autoNextTimer: null,
+            name: '',
+            score: 0,
+            attempts: 0,
+            question: null // { law, mode, target, ans: [], isAmbiguous, answered, correctlyAnswered, given: {}, tri: {} }
+        };
+
+        // --- Sync Function ---
+        function syncScoreToGAS() {
+            if (!GAS_URL || GAS_URL === "YOUR_GOOGLE_APPS_SCRIPT_URL_HERE") return;
+            
+            const payload = {
+                name: quizState.name,
+                mode: appMode,
+                score: quizState.score,
+                attempts: quizState.attempts
+            };
+
+            fetch(GAS_URL, {
+                method: 'POST',
+                // Using text/plain prevents strict CORS preflight rejections typical of GAS setups
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            }).catch(e => console.error("Error syncing to GAS:", e));
+        }
+
+        // --- Canvas Engine ---
+        const canvas = document.getElementById('triangleCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // State: Vertices of the triangle for Explore mode
+        let points = [
+            { id: 'A', x: 100, y: 350, color: '#ef4444' }, // Red
+            { id: 'B', x: 400, y: 350, color: '#3b82f6' }, // Blue
+            { id: 'C', x: 277.7, y: 138.2, color: '#10b981' }  // Green (Default 50,60,70)
+        ];
+
+        let draggingPoint = null;
+        const pointRadius = 12;
+        const scale = 10; // Scale pixels to easier numbers (e.g. 100px = 10 units)
+
+        // Math utilities
+        const distance = (p1, p2) => Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const radToDeg = (rad) => rad * (180 / Math.PI);
+        const degToRad = (deg) => deg * (Math.PI / 180);
+
+        // Utility to prevent floating-point calculation mismatches 
+        const round1 = (num) => Math.round(num * 10) / 10;
+
+        // KaTeX helpers
+        const cA = '#ef4444'; const cB = '#3b82f6'; const cC = '#10b981';
+        const tA = `\\textcolor{${cA}}{A}`; const ta = `\\textcolor{${cA}}{a}`;
+        const tB = `\\textcolor{${cB}}{B}`; const tb = `\\textcolor{${cB}}{b}`;
+        const tC = `\\textcolor{${cC}}{C}`; const tc = `\\textcolor{${cC}}{c}`;
+
+        const renderK = (id, tex, displayMode = true) => {
+            if (window.katex) katex.render(tex, document.getElementById(id), { throwOnError: false, displayMode });
+        };
+
+        // Resize handling
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            
+            if (appMode === 'explore') {
+                points.forEach(p => {
+                    p.x = Math.max(pointRadius, Math.min(canvas.width - pointRadius, p.x));
+                    p.y = Math.max(pointRadius, Math.min(canvas.height - pointRadius, p.y));
+                });
+            } else if (quizState.question && quizState.question.tri) {
+                // Re-center quiz triangle
+                centerQuizTriangle(quizState.question.tri);
+            }
+            draw();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        function calculateMetrics() {
+            const a = distance(points[1], points[2]) / scale;
+            const b = distance(points[0], points[2]) / scale;
+            const c = distance(points[0], points[1]) / scale;
+
+            if (a === 0 || b === 0 || c === 0) return null;
+
+            let angleA_rad = Math.acos(Math.max(-1, Math.min(1, (b*b + c*c - a*a) / (2*b*c))));
+            let angleB_rad = Math.acos(Math.max(-1, Math.min(1, (a*a + c*c - b*b) / (2*a*c))));
+            let angleC_rad = Math.PI - angleA_rad - angleB_rad;
+
+            let angleA = radToDeg(angleA_rad);
+            let angleB = radToDeg(angleB_rad);
+            let angleC = radToDeg(angleC_rad);
+
+            return { a, b, c, angleA, angleB, angleC, angleA_rad, angleB_rad, angleC_rad };
+        }
+
+        // --- Core Drawing Logic ---
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let metrics = null;
+
+            if (appMode === 'explore') {
+                metrics = calculateMetrics();
+            } else if (quizState.question) {
+                metrics = quizState.question.tri;
+            }
+            
+            if (!metrics) return;
+
+            // Draw Sides
+            ctx.lineWidth = 3;
+            
+            // Side c (A to B)
+            ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y); ctx.lineTo(points[1].x, points[1].y);
+            ctx.strokeStyle = points[2].color; ctx.stroke();
+            
+            // Side a (B to C)
+            ctx.beginPath(); ctx.moveTo(points[1].x, points[1].y); ctx.lineTo(points[2].x, points[2].y);
+            ctx.strokeStyle = points[0].color; ctx.stroke();
+
+            // Side b (C to A)
+            ctx.beginPath(); ctx.moveTo(points[2].x, points[2].y); ctx.lineTo(points[0].x, points[0].y);
+            ctx.strokeStyle = points[1].color; ctx.stroke();
+
+            ctx.font = 'bold 16px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const cx = (points[0].x + points[1].x + points[2].x) / 3;
+            const cy = (points[0].y + points[1].y + points[2].y) / 3;
+
+            // Draw Points & Angles
+            points.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, pointRadius, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Visibility logic for labels
+                let showLabel = false;
+                let labelText = '';
+                let val = 0;
+                
+                if (p.id === 'A') val = metrics.angleA;
+                if (p.id === 'B') val = metrics.angleB;
+                if (p.id === 'C') val = metrics.angleC;
+
+                if (appMode === 'explore') {
+                    showLabel = true;
+                    labelText = `${p.id} (${val.toFixed(0)}°)`;
+                } else {
+                    // Quiz mode: check if angle is given or target
+                    if (quizState.question.given.hasOwnProperty(p.id)) {
+                        showLabel = true;
+                        labelText = `${p.id} (${quizState.question.given[p.id].toFixed(1)}°)`;
+                    } else if (quizState.question.target === p.id) {
+                        showLabel = true;
+                        labelText = `${p.id} (?)`;
+                    }
+                }
+
+                if (showLabel) {
+                    const dx = cx - p.x;
+                    const dy = cy - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    const labelDist = 35; 
+                    if (dist > 0) {
+                        const lx = p.x + (dx / dist) * labelDist;
+                        const ly = p.y + (dy / dist) * labelDist;
+                        ctx.fillStyle = p.color;
+                        ctx.fillText(labelText, lx, ly);
+                    }
+                }
+            });
+
+            // Draw Side Labels
+            ctx.font = 'italic bold 18px Times New Roman, serif';
+            const drawSideLabel = (p1, p2, color, id, val) => {
+                let showSide = false;
+                let text = '';
+                if (appMode === 'explore') {
+                    showSide = true;
+                    text = id;
+                } else {
+                    if (quizState.question.given.hasOwnProperty(id)) {
+                        showSide = true;
+                        text = `${id} = ${quizState.question.given[id].toFixed(1)}`;
+                    } else if (quizState.question.target === id) {
+                        showSide = true;
+                        text = `${id} = ?`;
+                    }
+                }
+
+                if (showSide) {
+                    const mx = (p1.x + p2.x) / 2;
+                    const my = (p1.y + p2.y) / 2;
+                    const dx = mx - cx;
+                    const dy = my - cy;
+                    const len = Math.hypot(dx, dy);
+                    const push = 20;
+                    ctx.fillStyle = color;
+                    ctx.fillText(text, mx + (dx/len)*push, my + (dy/len)*push);
+                }
+            }
+
+            drawSideLabel(points[1], points[2], points[0].color, 'a', metrics.a);
+            drawSideLabel(points[0], points[2], points[1].color, 'b', metrics.b);
+            drawSideLabel(points[0], points[1], points[2].color, 'c', metrics.c);
+
+            if (appMode === 'explore') {
+                updateExploreUI(metrics);
+            }
+        }
+
+        // --- Explore UI Updates ---
+        function updateExploreUI(m) {
+            renderK('meas-A', `${tA} = ${m.angleA.toFixed(1)}^\\circ`, false);
+            renderK('meas-B', `${tB} = ${m.angleB.toFixed(1)}^\\circ`, false);
+            renderK('meas-C', `${tC} = ${m.angleC.toFixed(1)}^\\circ`, false);
+            renderK('meas-a', `${ta} = ${m.a.toFixed(2)}`, false);
+            renderK('meas-b', `${tb} = ${m.b.toFixed(2)}`, false);
+            renderK('meas-c', `${tc} = ${m.c.toFixed(2)}`, false);
+
+            const sinA = Math.sin(m.angleA_rad);
+            const sinB = Math.sin(m.angleB_rad);
+            const sinC = Math.sin(m.angleC_rad);
+
+            const ratioA = m.a / sinA; const ratioB = m.b / sinB; const ratioC = m.c / sinC;
+
+            renderK('sines-main-formula', `\\frac{${ta}}{\\sin(${tA})} = \\frac{${tb}}{\\sin(${tB})} = \\frac{${tc}}{\\sin(${tC})}`);
+            renderK('sines-calc-a', `\\frac{${ta}}{\\sin(${tA})} = \\frac{${m.a.toFixed(2)}}{${sinA.toFixed(3)}} = \\mathbf{${ratioA.toFixed(2)}}`);
+            renderK('sines-calc-b', `\\frac{${tb}}{\\sin(${tB})} = \\frac{${m.b.toFixed(2)}}{${sinB.toFixed(3)}} = \\mathbf{${ratioB.toFixed(2)}}`);
+            renderK('sines-calc-c', `\\frac{${tc}}{\\sin(${tC})} = \\frac{${m.c.toFixed(2)}}{${sinC.toFixed(3)}} = \\mathbf{${ratioC.toFixed(2)}}`);
+
+            const mode = document.getElementById('cosineSelect').value;
+            let leftVar, leftColorVar, s1, s2, oppAngle, oppAngleRad;
+            
+            if (mode === 'a') {
+                renderK('cosines-main-formula', `${ta}^2 = ${tb}^2 + ${tc}^2 - 2${tb}${tc} \\cos(${tA})`);
+                leftVar = m.a; leftColorVar = ta; s1 = m.b; s2 = m.c; oppAngle = m.angleA; oppAngleRad = m.angleA_rad;
+            } else if (mode === 'b') {
+                renderK('cosines-main-formula', `${tb}^2 = ${ta}^2 + ${tc}^2 - 2${ta}${tc} \\cos(${tB})`);
+                leftVar = m.b; leftColorVar = tb; s1 = m.a; s2 = m.c; oppAngle = m.angleB; oppAngleRad = m.angleB_rad;
+            } else {
+                renderK('cosines-main-formula', `${tc}^2 = ${ta}^2 + ${tb}^2 - 2${ta}${tb} \\cos(${tC})`);
+                leftVar = m.c; leftColorVar = tc; s1 = m.a; s2 = m.b; oppAngle = m.angleC; oppAngleRad = m.angleC_rad;
+            }
+
+            const leftSquared = leftVar * leftVar;
+            const rightCalculated = (s1*s1) + (s2*s2) - (2 * s1 * s2 * Math.cos(oppAngleRad));
+
+            renderK('cosines-left-calc', `\\text{Left side: } ${leftColorVar}^2 = \\mathbf{${leftSquared.toFixed(2)}}`);
+            renderK('cosines-right-calc', `\\text{Right side: } ${s1.toFixed(1)}^2 + ${s2.toFixed(1)}^2 - 2(${s1.toFixed(1)})(${s2.toFixed(1)}) \\cos(${oppAngle.toFixed(1)}^\\circ) = \\mathbf{${rightCalculated.toFixed(2)}}`);
+        }
+
+        document.getElementById('cosineSelect').addEventListener('change', () => { if (appMode === 'explore') draw(); });
+
+        // --- Interaction Logic (Only in explore mode) ---
+        function getMousePos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function onPointerDown(e) {
+            if (appMode !== 'explore') return;
+            e.preventDefault();
+            const pos = getMousePos(e);
+            draggingPoint = points.find(p => distance(p, pos) < pointRadius * 2.5);
+            if (draggingPoint) canvas.classList.add('dragging');
+        }
+
+        function onPointerMove(e) {
+            if (!draggingPoint || appMode !== 'explore') return;
+            e.preventDefault();
+            const pos = getMousePos(e);
+            pos.x = Math.max(pointRadius, Math.min(canvas.width - pointRadius, pos.x));
+            pos.y = Math.max(pointRadius, Math.min(canvas.height - pointRadius, pos.y));
+            draggingPoint.x = pos.x;
+            draggingPoint.y = pos.y;
+            draw();
+        }
+
+        function onPointerUp() {
+            draggingPoint = null;
+            canvas.classList.remove('dragging');
+        }
+
+        canvas.addEventListener('mousedown', onPointerDown); canvas.addEventListener('mousemove', onPointerMove); window.addEventListener('mouseup', onPointerUp);
+        canvas.addEventListener('touchstart', onPointerDown, { passive: false }); canvas.addEventListener('touchmove', onPointerMove, { passive: false }); window.addEventListener('touchend', onPointerUp);
+
+        // --- UI Switching ---
+        function setMode(mode) {
+            if (quizState.started) return; // Prevent switching after a quiz starts
+            
+            // Unstyle all
+            ['explore', 'quiz1', 'quiz2'].forEach(m => {
+                const btn = document.getElementById(`tab-${m}`);
+                btn.classList.remove('tab-active');
+                btn.classList.add('tab-inactive');
+            });
+            
+            // Style active
+            const activeBtn = document.getElementById(`tab-${mode}`);
+            activeBtn.classList.remove('tab-inactive');
+            activeBtn.classList.add('tab-active');
+
+            if (mode === 'explore') {
+                appMode = 'explore';
+                document.getElementById('panel-explore').classList.remove('hidden');
+                document.getElementById('panel-quiz').classList.add('hidden');
+                document.getElementById('canvas-hint').innerText = "Drag the vertices to change the triangle.";
+                canvas.style.cursor = 'crosshair';
+                draw();
+            } else {
+                // Quiz Modes
+                pendingMode = mode;
+                
+                // Reset score and attempts when starting a new quiz session
+                quizState.score = 0;
+                quizState.attempts = 0;
+
+                if (!quizState.name) {
+                    document.getElementById('name-modal').classList.remove('hidden');
+                    document.getElementById('player-name-input').focus();
+                } else {
+                    startQuiz(mode);
+                }
+            }
+        }
+
+        // --- Quiz Setup ---
+        document.getElementById('btn-cancel-modal').addEventListener('click', () => {
+            document.getElementById('name-modal').classList.add('hidden');
+            setMode('explore'); // revert
+        });
+
+        document.getElementById('btn-start-quiz').addEventListener('click', () => {
+            const name = document.getElementById('player-name-input').value.trim();
+            if (name) {
+                quizState.name = name;
+                document.getElementById('name-modal').classList.add('hidden');
+                startQuiz(pendingMode);
+            }
+        });
+
+        document.getElementById('btn-exit-quiz').addEventListener('click', () => {
+            if (quizState.autoNextTimer) clearInterval(quizState.autoNextTimer);
+            quizState.started = false;
+            ['explore', 'quiz1', 'quiz2'].forEach(m => {
+                const btn = document.getElementById(`tab-${m}`);
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            });
+            setMode('explore');
+        });
+
+        document.getElementById('btn-hint').addEventListener('click', () => {
+            document.getElementById('btn-hint').classList.add('hidden');
+            document.getElementById('quiz-hint-content').classList.remove('hidden');
+        });
+
+        function startQuiz(mode) {
+            appMode = mode; // 'quiz1' or 'quiz2'
+            document.getElementById('panel-explore').classList.add('hidden');
+            document.getElementById('panel-quiz').classList.remove('hidden');
+            document.getElementById('canvas-hint').innerText = "Canvas is locked during quiz.";
+            canvas.style.cursor = 'default';
+
+            if (!quizState.started) {
+                quizState.started = true;
+                ['explore', 'quiz1', 'quiz2'].forEach(m => {
+                    const btn = document.getElementById(`tab-${m}`);
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                });
+            }
+
+            if (quizState.autoNextTimer) {
+                clearInterval(quizState.autoNextTimer);
+                quizState.autoNextTimer = null;
+            }
+
+            document.getElementById('display-name').innerText = quizState.name;
+            document.getElementById('display-initial').innerText = quizState.name.charAt(0).toUpperCase();
+            document.getElementById('display-score').innerText = `${quizState.score} / ${quizState.attempts}`;
+
+            // Generate question
+            quizState.question = generateQuestion(mode === 'quiz1' ? 1 : 2);
+            
+            // Update UI texts
+            document.getElementById('quiz-title').innerText = mode === 'quiz1' ? "Find the Unknown Side" : "Find the Unknown Angle";
+            
+            if (quizState.question.isAmbiguous) {
+                document.getElementById('quiz-instruction').innerHTML = `Solve for the unknown. This is an <strong>ambiguous case</strong>. Find both the acute and obtuse angles.`;
+                document.getElementById('quiz-input-2-wrapper').classList.remove('hidden');
+                document.getElementById('quiz-input').placeholder = "Acute angle (integer)";
+                document.getElementById('quiz-input-2').placeholder = "Obtuse angle (integer)";
+            } else {
+                document.getElementById('quiz-instruction').innerHTML = `Solve for the unknown.`;
+                document.getElementById('quiz-input-2-wrapper').classList.add('hidden');
+                document.getElementById('quiz-input').placeholder = "Nearest integer...";
+            }
+            
+            // Setting up Hint
+            document.getElementById('btn-hint').classList.remove('hidden');
+            document.getElementById('quiz-hint-content').classList.add('hidden');
+
+            let hintTex = "";
+            let hintText = `Use the Law of <strong>${quizState.question.law === 'sines' ? 'Sines' : 'Cosines'}</strong>.`;
+            
+            if (quizState.question.mode === 1) { // Find side
+                if (quizState.question.law === 'sines') {
+                    hintTex = `\\frac{b}{\\sin(B)} = \\frac{a}{\\sin(A)}`;
+                } else {
+                    hintTex = `c^2 = a^2 + b^2 - 2ab\\cos(C)`;
+                }
+            } else { // Find angle
+                if (quizState.question.law === 'sines') {
+                    hintTex = `\\frac{\\sin(B)}{b} = \\frac{\\sin(A)}{a}`;
+                } else {
+                    hintTex = `\\cos(C) = \\frac{a^2 + b^2 - c^2}{2ab}`;
+                }
+            }
+            
+            document.getElementById('quiz-hint-text').innerHTML = hintText;
+            renderK('quiz-hint-formula', hintTex);
+
+            // Render Given
+            const givenDiv = document.getElementById('quiz-given-container');
+            givenDiv.innerHTML = '';
+            
+            const renderMap = {
+                'A': `${tA} = ${quizState.question.given.A?.toFixed(1)}^\\circ`,
+                'B': `${tB} = ${quizState.question.given.B?.toFixed(1)}^\\circ`,
+                'C': `${tC} = ${quizState.question.given.C?.toFixed(1)}^\\circ`,
+                'a': `${ta} = ${quizState.question.given.a?.toFixed(1)}`,
+                'b': `${tb} = ${quizState.question.given.b?.toFixed(1)}`,
+                'c': `${tc} = ${quizState.question.given.c?.toFixed(1)}`
+            };
+
+            for (let key in quizState.question.given) {
+                const div = document.createElement('div');
+                div.id = `given-${key}`;
+                givenDiv.appendChild(div);
+                renderK(div.id, renderMap[key]);
+            }
+
+            // Target Label rendering
+            const targetColorMap = { 'A': cA, 'a': cA, 'B': cB, 'b': cB, 'C': cC, 'c': cC };
+            const targetCol = targetColorMap[quizState.question.target];
+            renderK('quiz-target-label', `\\textcolor{${targetCol}}{${quizState.question.target}}`, false);
+
+            // Reset Form
+            document.getElementById('quiz-input').value = '';
+            document.getElementById('quiz-input-2').value = '';
+            document.getElementById('quiz-input').disabled = false;
+            document.getElementById('quiz-input-2').disabled = false;
+            document.getElementById('btn-submit-ans').classList.remove('hidden');
+            document.getElementById('btn-next-question').classList.add('hidden');
+            document.getElementById('btn-next-question').innerText = "Next Question";
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            document.getElementById('quiz-feedback').className = "h-auto py-3 flex items-center font-bold text-lg rounded-lg px-4 hidden"; // reset classes
+            document.getElementById('quiz-calc-container').classList.add('hidden');
+
+            // Position Triangle and Draw
+            centerQuizTriangle(quizState.question.tri);
+            draw();
+            
+            // Auto focus
+            document.getElementById('quiz-input').focus();
+        }
+
+        // --- Math Generation ---
+        function generateRandomTriangle(constraint = 'none') {
+            let tri;
+            let valid = false;
+            while (!valid) {
+                let b = Math.floor(Math.random() * 15) + 10; 
+                let c = Math.floor(Math.random() * 15) + 10;
+                let angleA_deg = Math.floor(Math.random() * 90) + 30; // 30 to 120
+                let angleA_rad = degToRad(angleA_deg);
+                
+                let a = Math.sqrt(b*b + c*c - 2*b*c*Math.cos(angleA_rad));
+                let angleB_rad = Math.acos((a*a + c*c - b*b) / (2*a*c));
+                let angleC_rad = Math.PI - angleA_rad - angleB_rad;
+                
+                tri = {
+                    a, b, c,
+                    A: radToDeg(angleA_rad),
+                    B: radToDeg(angleB_rad),
+                    C: radToDeg(angleC_rad),
+                    angleA_rad, angleB_rad, angleC_rad
+                };
+
+                if (constraint === 'a_ge_b') {
+                    valid = (tri.a >= tri.b);
+                } else if (constraint === 'a_lt_b') {
+                    valid = (tri.a < tri.b);
+                } else {
+                    valid = true;
+                }
+            }
+            return tri;
+        }
+
+        // Fix: Round constraints to 1 decimal first, THEN strictly calculate answer off rounded logic
+        function generateQuestion(mode) {
+            let q = { mode, given: {}, target: '', ans: [], isAmbiguous: false, answered: false, correctlyAnswered: false, tri: null };
+            
+            if (mode === 1) { // Find Side
+                q.law = Math.random() < 0.5 ? 'sines' : 'cosines';
+                q.tri = generateRandomTriangle(); // No constraint needed
+                
+                if (q.law === 'sines') {
+                    let gA = round1(q.tri.A); let gB = round1(q.tri.B); let ga = round1(q.tri.a);
+                    q.given = { A: gA, B: gB, a: ga };
+                    q.target = 'b';
+                    q.ans = [ga * Math.sin(degToRad(gB)) / Math.sin(degToRad(gA))];
+                } else {
+                    let ga = round1(q.tri.a); let gb = round1(q.tri.b); let gC = round1(q.tri.C);
+                    q.given = { a: ga, b: gb, C: gC };
+                    q.target = 'c';
+                    let val = ga**2 + gb**2 - 2*ga*gb*Math.cos(degToRad(gC));
+                    q.ans = [Math.sqrt(Math.max(0, val))]; // Math.max protects bounds
+                }
+            } else if (mode === 2) { // Find Angle
+                // Force a 1:1:1 ratio distribution for the 3 distinct angle-finding cases
+                let scenario = Math.floor(Math.random() * 3); // 0: Sines (Acute), 1: Sines (Ambiguous), 2: Cosines
+                
+                if (scenario === 0 || scenario === 1) {
+                    q.law = 'sines';
+                    q.isAmbiguous = (scenario === 1);
+                    // Force the triangle generator to yield specific side lengths for the chosen scenario
+                    q.tri = generateRandomTriangle(q.isAmbiguous ? 'a_lt_b' : 'a_ge_b');
+                    
+                    let gA = round1(q.tri.A); let ga = round1(q.tri.a); let gb = round1(q.tri.b);
+                    
+                    // Fix: If rounding pushes the ratio outside mathematical bounds, tweak length 'a' 
+                    while (gb * Math.sin(degToRad(gA)) / ga > 1) {
+                        ga = round1(ga + 0.1); 
+                    }
+
+                    q.given = { A: gA, a: ga, b: gb };
+                    q.target = 'B';
+                    
+                    let sinB = gb * Math.sin(degToRad(gA)) / ga;
+                    let acuteB = radToDeg(Math.asin(sinB));
+                    
+                    if (q.isAmbiguous) {
+                        q.ans = [acuteB, 180 - acuteB];
+                    } else {
+                        q.ans = [acuteB];
+                    }
+                } else {
+                    q.law = 'cosines';
+                    q.tri = generateRandomTriangle(); // No constraint needed
+                    
+                    let ga = round1(q.tri.a); let gb = round1(q.tri.b); let gc = round1(q.tri.c);
+                    q.given = { a: ga, b: gb, c: gc };
+                    q.target = 'C';
+                    let cosC = (ga**2 + gb**2 - gc**2) / (2 * ga * gb);
+                    cosC = Math.min(1, Math.max(-1, cosC)); // Bound to avoid NaN
+                    q.ans = [radToDeg(Math.acos(cosC))];
+                }
+            }
+            return q;
+        }
+
+        // Places a predefined triangle symmetrically in the canvas
+        function centerQuizTriangle(tri) {
+            const visualScale = Math.min(canvas.width, canvas.height) * 0.5 / Math.max(tri.a, tri.b, tri.c);
+            
+            // Standard geometric placement: A at origin, B along x-axis
+            const Ax = 0; const Ay = 0;
+            const Bx = tri.c * visualScale; const By = 0;
+            const Cx = (tri.b * visualScale) * Math.cos(tri.angleA_rad);
+            const Cy = (tri.b * visualScale) * Math.sin(tri.angleA_rad);
+
+            // Bounding box
+            const minX = Math.min(Ax, Bx, Cx); const maxX = Math.max(Ax, Bx, Cx);
+            const minY = Math.min(Ay, By, Cy); const maxY = Math.max(Ay, By, Cy);
+            const w = maxX - minX; const h = maxY - minY;
+
+            // Offset to center
+            const offsetX = (canvas.width - w) / 2 - minX;
+            const offsetY = (canvas.height - h) / 2 - minY;
+
+            points[0].x = Ax + offsetX; points[0].y = Ay + offsetY; // A
+            points[1].x = Bx + offsetX; points[1].y = By + offsetY; // B
+            points[2].x = Cx + offsetX; points[2].y = Cy + offsetY; // C
+        }
+
+        // --- Event Listeners for Enter Key ---
+        const handleEnterKey = (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!document.getElementById('btn-submit-ans').classList.contains('hidden')) {
+                    document.getElementById('btn-submit-ans').click();
+                } else if (!document.getElementById('btn-next-question').classList.contains('hidden')) {
+                    document.getElementById('btn-next-question').click();
+                }
+            }
+        };
+        document.getElementById('quiz-input').addEventListener('keydown', handleEnterKey);
+        document.getElementById('quiz-input-2').addEventListener('keydown', handleEnterKey);
+
+        // --- Quiz Mechanics ---
+        document.getElementById('btn-submit-ans').addEventListener('click', () => {
+            const val1 = parseInt(document.getElementById('quiz-input').value);
+            let val2 = null;
+
+            if (quizState.question.isAmbiguous) {
+                val2 = parseInt(document.getElementById('quiz-input-2').value);
+                if (isNaN(val1) || isNaN(val2)) return;
+            } else {
+                if (isNaN(val1)) return;
+            }
+
+            // Increment attempts only on the very first submission per question
+            if (!quizState.question.answered) {
+                quizState.attempts++;
+                quizState.question.answered = true;
+            }
+
+            let isCorrect = false;
+            let exactAnsStr = '';
+
+            if (quizState.question.isAmbiguous) {
+                const correctAcute = Math.round(quizState.question.ans[0]);
+                const correctObtuse = Math.round(quizState.question.ans[1]);
+                
+                // Allow answers in either box (forgiving UX)
+                if ((val1 === correctAcute && val2 === correctObtuse) || (val2 === correctAcute && val1 === correctObtuse)) {
+                    isCorrect = true;
+                }
+                exactAnsStr = `${correctAcute}° and ${correctObtuse}°`;
+            } else {
+                const correct = Math.round(quizState.question.ans[0]);
+                if (val1 === correct) {
+                    isCorrect = true;
+                }
+                exactAnsStr = `${correct}`;
+            }
+            
+            const feedbackBox = document.getElementById('quiz-feedback');
+            feedbackBox.classList.remove('hidden');
+
+            if (isCorrect) {
+                // Increment score only if it hasn't been incremented for this question yet
+                if (!quizState.question.correctlyAnswered) {
+                    quizState.score++;
+                    quizState.question.correctlyAnswered = true;
+                }
+                
+                document.getElementById('display-score').innerText = `${quizState.score} / ${quizState.attempts}`;
+                syncScoreToGAS();
+                
+                feedbackBox.classList.add('bg-green-100', 'text-green-800');
+                feedbackBox.classList.remove('bg-red-100', 'text-red-800');
+                feedbackBox.innerText = `Correct! Answer: ${exactAnsStr}`;
+                
+                // Hide submit, show next with timer
+                document.getElementById('btn-submit-ans').classList.add('hidden');
+                document.getElementById('quiz-input').disabled = true;
+                document.getElementById('quiz-input-2').disabled = true;
+                
+                const nextBtn = document.getElementById('btn-next-question');
+                nextBtn.classList.remove('hidden');
+                
+                let countdown = 3;
+                nextBtn.innerText = `Next Question (${countdown}s)`;
+                
+                quizState.autoNextTimer = setInterval(() => {
+                    countdown--;
+                    if (countdown > 0) {
+                        nextBtn.innerText = `Next Question (${countdown}s)`;
+                    } else {
+                        clearInterval(quizState.autoNextTimer);
+                        startQuiz(appMode);
+                    }
+                }, 1000);
+
+            } else {
+                document.getElementById('display-score').innerText = `${quizState.score} / ${quizState.attempts}`;
+                syncScoreToGAS();
+                
+                feedbackBox.classList.add('bg-red-100', 'text-red-800');
+                feedbackBox.classList.remove('bg-green-100', 'text-green-800');
+                feedbackBox.innerText = "Incorrect. Here is the step-by-step calculation:";
+                
+                // Disable inputs and switch buttons
+                document.getElementById('quiz-input').disabled = true;
+                document.getElementById('quiz-input-2').disabled = true;
+                document.getElementById('btn-submit-ans').classList.add('hidden');
+                document.getElementById('btn-next-question').classList.remove('hidden');
+                document.getElementById('btn-next-question').innerText = "Next Question";
+
+                // Generate and show calculation utilizing exact same rounded givens
+                const calcContainer = document.getElementById('quiz-calc-container');
+                calcContainer.classList.remove('hidden');
+                
+                let calcTex = "\\begin{aligned} ";
+                let g = quizState.question.given;
+                let q = quizState.question;
+                
+                if (q.mode === 1) { // Find side
+                    if (q.law === 'sines') {
+                        calcTex += `\\frac{b}{\\sin(${g.B.toFixed(1)}^\\circ)} &= \\frac{${g.a.toFixed(1)}}{\\sin(${g.A.toFixed(1)}^\\circ)} \\\\ `;
+                        calcTex += `b &= \\frac{${g.a.toFixed(1)} \\cdot \\sin(${g.B.toFixed(1)}^\\circ)}{\\sin(${g.A.toFixed(1)}^\\circ)} \\\\ `;
+                        calcTex += `b &\\approx ${q.ans[0].toFixed(2)} \\quad \\rightarrow \\mathbf{${Math.round(q.ans[0])}}`;
+                    } else {
+                        calcTex += `c^2 &= ${g.a.toFixed(1)}^2 + ${g.b.toFixed(1)}^2 - 2(${g.a.toFixed(1)})(${g.b.toFixed(1)})\\cos(${g.C.toFixed(1)}^\\circ) \\\\ `;
+                        calcTex += `c &= \\sqrt{${(g.a**2 + g.b**2 - 2*g.a*g.b*Math.cos(degToRad(g.C))).toFixed(2)}} \\\\ `;
+                        calcTex += `c &\\approx ${q.ans[0].toFixed(2)} \\quad \\rightarrow \\mathbf{${Math.round(q.ans[0])}}`;
+                    }
+                } else { // Find angle
+                    if (q.law === 'sines') {
+                        calcTex += `\\frac{\\sin(B)}{${g.b.toFixed(1)}} &= \\frac{\\sin(${g.A.toFixed(1)}^\\circ)}{${g.a.toFixed(1)}} \\\\ `;
+                        calcTex += `\\sin(B) &= \\frac{${g.b.toFixed(1)} \\cdot \\sin(${g.A.toFixed(1)}^\\circ)}{${g.a.toFixed(1)}} \\approx ${(g.b * Math.sin(degToRad(g.A)) / g.a).toFixed(4)} \\\\ `;
+                        calcTex += `B &\\approx ${q.ans[0].toFixed(2)}^\\circ \\quad \\rightarrow \\mathbf{${Math.round(q.ans[0])}}`;
+                        if (q.isAmbiguous) {
+                            calcTex += `\\\\ \\text{Obtuse B} &= 180^\\circ - ${q.ans[0].toFixed(2)}^\\circ = ${q.ans[1].toFixed(2)}^\\circ \\quad \\rightarrow \\mathbf{${Math.round(q.ans[1])}}`;
+                        }
+                    } else {
+                        calcTex += `\\cos(C) &= \\frac{${g.a.toFixed(1)}^2 + ${g.b.toFixed(1)}^2 - ${g.c.toFixed(1)}^2}{2(${g.a.toFixed(1)})(${g.b.toFixed(1)})} \\\\ `;
+                        calcTex += `\\cos(C) &\\approx ${((g.a**2 + g.b**2 - g.c**2)/(2*g.a*g.b)).toFixed(4)} \\\\ `;
+                        calcTex += `C &\\approx ${q.ans[0].toFixed(2)}^\\circ \\quad \\rightarrow \\mathbf{${Math.round(q.ans[0])}}`;
+                    }
+                }
+                calcTex += " \\end{aligned}";
+                renderK('quiz-calc-steps', calcTex);
+            }
+        });
+
+        document.getElementById('btn-next-question').addEventListener('click', () => {
+            if (quizState.autoNextTimer) {
+                clearInterval(quizState.autoNextTimer);
+            }
+            startQuiz(appMode); // Restarts current mode
+        });
+
+        // Init
+        setTimeout(() => { resizeCanvas(); }, 100);
+
+    </script>
+</body>
+</html>
